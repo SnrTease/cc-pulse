@@ -1,0 +1,161 @@
+# Default classification rules and thresholds for cc-pulse.
+#
+# Override any of this in ~/.cc-pulse/config.toml (or $CC_PULSE_HOME/config.toml):
+#   - your [[tool_rules]], [[path_rules]] and [[command_rules]] are tried first;
+#   - values in the other tables replace the defaults key by key.
+#
+# Categories: analysis, new_code, refactor_fix, testing, prod, orchestration, other
+
+[settings]
+idle_cap = 300        # seconds; gaps that may hide a waiting human are cut to this
+tool_cap = 1800       # seconds; ceiling for one auto-approved tool run
+branch_hints = false  # true: files created on fix/* or refactor/* count as refactor_fix
+branch_pattern = '(fix|bugfix|hotfix|refactor)[/_-]'
+
+# --- Tools, by name (case-sensitive globs, first match wins) -----------------
+# Bash/PowerShell/Monitor go through command_rules instead.
+# Write is new_code or refactor_fix depending on whether the file existed.
+
+[[tool_rules]]
+category = "orchestration"
+tools = ["Agent", "Task", "TaskOutput", "TaskStop", "AgentOutputTool", "SendMessage",
+         "SubagentHandback", "ListAgents", "TeamCreate", "TeamDelete", "Workflow",
+         "EnterWorktree", "ExitWorktree"]
+
+[[tool_rules]]
+category = "analysis"
+tools = ["Read", "Grep", "Glob", "LS", "NotebookRead", "LSP", "WebFetch", "WebSearch"]
+
+[[tool_rules]]
+category = "refactor_fix"
+tools = ["Edit", "MultiEdit", "NotebookEdit"]
+
+[[tool_rules]]
+category = "testing"
+tools = ["mcp__ide__getDiagnostics"]
+
+# --- Edited/created files, by path (case-insensitive globs on /-paths) -------
+# Only applies to edits and new files; reading a Dockerfile is still analysis.
+
+[[path_rules]]
+category = "prod"
+globs = ["*/dockerfile", "*/dockerfile.*", "*.dockerfile", "*/docker-compose*.y*ml",
+         "*/compose.y*ml", "*/.github/workflows/*", "*/.gitlab-ci.yml", "*/jenkinsfile",
+         "*.tf", "*.tfvars", "*/k8s/*", "*/kubernetes/*", "*/helm/*", "*/chart.yaml",
+         "*/migrations/*", "*/fly.toml", "*/vercel.json", "*/netlify.toml",
+         "*/prometheus*.y*ml", "*/.env.production"]
+
+# --- Shell commands ----------------------------------------------------------
+# A command line is split at && || ; | and newlines. Wrappers such as sudo, npx,
+# `uv run` and `python -m` are stripped, the program name is lowercased and loses
+# its directory and .exe. Each pattern is matched from the start of a segment;
+# the first matching rule wins for that segment. A line with several segments
+# takes the strongest category:
+#   prod > testing > refactor_fix > new_code > analysis > other
+
+[[command_rules]]
+category = "testing"  # test runners, including inside containers
+pattern = '(docker|docker-compose|podman)\b.*\s(exec|run)\s.*\b(pytest|unittest|jest|vitest|phpunit|rspec|npm (run )?test|go test|cargo test|dotnet test)\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(pytest|py\.test|unittest|tox|nox|jest|vitest|mocha|ava|karma|cypress|playwright|phpunit|rspec|ctest|bats|coverage)\b'
+
+[[command_rules]]
+category = "testing"  # linters and type checkers
+pattern = '(ruff|flake8|pylint|mypy|pyright|basedpyright|black|isort|bandit|eslint|prettier|stylelint|biome|oxlint|tsc|vue-tsc|svelte-check|golangci-lint|staticcheck|shellcheck|hadolint|actionlint|yamllint|rubocop|phpstan|ktlint|pre-commit|py_compile|compileall)\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(npm|pnpm|yarn|bun)\s+(run\s+)?(t|test|tests|lint|typecheck|type-check|check|build|e2e|unit)\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(cargo\s+(test|nextest|check|clippy|build|fmt|bench)|go\s+(test|vet|build)|dotnet\s+(test|build|format)|(flutter|dart)\s+(test|analyze|build)|swift\s+(test|build)|mix\s+test|deno\s+(test|lint|check)|node\s+(\S+\s+)*--(test|check))\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(mvnw?|gradlew?)\b(?!.*\b(deploy|publish)\b).*\b(test|check|verify|build|compile|package|assemble\w*|lint\w*)\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(make|just|task)\s+(\S+\s+)*(test|tests|lint|check|typecheck|build)\b'
+
+[[command_rules]]
+category = "testing"
+pattern = '(python[\d.]*|py)\s+(\S*/)?(manage\.py\s+(test|check)\b|(run_?)?tests?(_\w+)?\.py\b|\w+_test\.py\b)'
+
+[[command_rules]]
+category = "prod"  # releases: publishing a tag or a GitHub release
+pattern = '(git\s+tag\s+(?!-l\b|-n|--(list|contains|no-contains|sort|points-at|merged|no-merged|format)\b|\d?>)\S|git\s+push\b.*(--tags|--follow-tags|\bv\d+\.\d+)|gh\s+(release|workflow|run)\b|gh\s+pr\s+checks\b|(npm|pnpm|yarn|cargo|poetry|uv)\s+publish\b|twine\s+upload\b)'
+
+[[command_rules]]
+category = "prod"  # containers, orchestration, infrastructure
+pattern = '(docker|docker-compose|podman|kubectl|helm|k9s|kustomize|skaffold|argocd|flux|terraform|tofu|terragrunt|pulumi|ansible|ansible-playbook|packer|vagrant)\b'
+
+[[command_rules]]
+category = "prod"  # hosting, cloud and remote machines
+pattern = '(vercel|netlify|flyctl|fly|heroku|railway|wrangler|firebase|supabase|aws|gcloud|az|eb|cdk|sam|serverless|sls|doctl|ssh|scp|rsync|plink|pscp|systemctl|journalctl|pm2|promtool)\b'
+
+[[command_rules]]
+category = "prod"  # migrations
+pattern = '(alembic|flyway|liquibase|goose|dbmate|(prisma|knex|sequelize\S*|typeorm|drizzle-kit)\s+\S*(migrat|db:|push|deploy)|dotnet\s+ef\s+database|(python[\d.]*|py)\s+(\S*/)?manage\.py\s+(migrate|collectstatic)|rails\s+db:|rake\s+db:|php\s+artisan\s+migrate)'
+
+[[command_rules]]
+category = "prod"
+pattern = '((npm|pnpm|yarn|bun)\s+(run\s+)?|(make|just|task)\s+(\S+\s+)*|(mvnw?|gradlew?)\b.*)(deploy|release|publish|migrate)\b'
+
+[[command_rules]]
+category = "prod"
+pattern = '((ba|z)?sh\s+)?(\S*/)?(deploy|release|rollback)[\w.-]*\.(sh|ps1|py)\b'
+
+[[command_rules]]
+category = "refactor_fix"  # in-place edits and appends
+pattern = '(sed\s+(\S+\s+)*(-i|--in-place|-[a-z]*i\b)|perl\s+(\S+\s+)*-\w*i|git\s+(apply|revert|cherry-pick)\b|patch\b|add-content\b|(cat|echo|printf)\b.*>>)'
+
+[[command_rules]]
+category = "new_code"  # writing a file from the shell
+pattern = '((cat|echo|printf)\b[^>]*(?<![\d&])>\s*(?!&|/dev/null|\$null)\S|tee\s+(?!-a|/dev/)\S|(set-content|out-file)\b)'
+
+[[command_rules]]
+category = "analysis"
+pattern = 'git\s+((-C\s+\S+|--no-pager|-c\s+\S+)\s+)*(status|log|diff|show|blame|grep|ls-files|ls-tree|rev-parse|rev-list|branch|remote|describe|shortlog|reflog|cat-file|merge-base|tag)\b'
+
+[[command_rules]]
+category = "analysis"
+pattern = '(ls|dir|tree|cat|bat|head|tail|less|more|wc|file|stat|du|find|fd|fdfind|grep|egrep|rg|ag|ack|sed|awk|jq|yq|diff|cmp|which|where|cloc|tokei|sort|uniq|cut|nl|strings|xxd)\b(?!-)'
+
+[[command_rules]]
+category = "analysis"
+pattern = '(get-content|get-childitem|gci|gc|select-string|get-item|get-itemproperty|test-path|get-command|measure-object|resolve-path)\b'
+
+[[command_rules]]
+category = "analysis"
+pattern = 'gh\s+((pr|issue|repo)\s+(view|list|diff|status)|search)\b'
+
+# --- Detecting a failed check ------------------------------------------------
+# Needed because `pytest | tail` exits 0. Used only for commands classified as
+# testing; the output is matched in memory and never stored.
+
+[failure]
+patterns = ['\b[1-9]\d* (failed|failures?|errors?)\b', '\b(failures|errors)=[1-9]',
+            '^FAILED\b', '^FAIL\b', '^--- FAIL', '\berror TS\d+', '\berror\[E\d+\]',
+            '^Traceback \(most recent call last\)', '\bBUILD FAILED\b', '^Build FAILED']
+
+# --- Report hints ------------------------------------------------------------
+
+[hints]
+min_calls = 20             # fewer calls than this: no percentage-based hints
+analysis_pct = 45          # share of time or calls spent on analysis
+analysis_streak = 15       # analysis steps in a row without an edit or a check
+fix_loops = 3              # edit -> failed check cycles in a row
+test_output_chars = 10000  # average output of one check
+other_pct = 40             # share of time left unclassified
+
+# --- Guard hook --------------------------------------------------------------
+
+[guard]
+window = 15           # tool calls remembered per agent
+analysis_streak = 12  # analysis steps in the window without an edit or a check
+fix_loops = 3         # edit -> failed check cycles in the window
+cooldown = 20         # tool calls before the same hint may appear again
