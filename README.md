@@ -1,5 +1,7 @@
 # cc-pulse
 
+English | [Русский](README.ru.md)
+
 See where a [Claude Code](https://code.claude.com) session spends its time, tool calls and tokens: exploring the project, writing new code, fixing, testing, deploying, or coordinating subagents. Use it to find the steps worth moving to a subagent or covering with a rule in `CLAUDE.md`.
 
 - Reads the transcripts Claude Code already writes, so past sessions work too.
