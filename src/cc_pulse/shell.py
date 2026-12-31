@@ -13,6 +13,7 @@ MAX_COMMAND = 20_000
 _HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?(?:^[ \t]*\2[ \t]*$|\Z)", re.S | re.M)
 _HERESTRING = re.compile(r"@(['\"])[ \t]*\n.*?^\1@", re.S | re.M)
 _ASSIGNMENT = re.compile(r"\w+=(?:\"[^\"]*\"|'[^']*'|\$\([^)]*\)|[^\s\"'$]\S*|\$\w+)?(?:\s+|$)")
+_PYTHON = r"(?:python[\d.]*|py)(?:\.exe)?"
 _WRAPPERS = [
     re.compile(p, re.I)
     for p in (
@@ -24,7 +25,9 @@ _WRAPPERS = [
         r"(?:npx|bunx|uvx|pnpx)\s+(?:-\S+\s+)*",
         r"(?:pnpm|yarn|npm|bundle)\s+(?:exec|dlx)\s+(?:--\s+)?",
         r"(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+(?:-\S+\s+)*",
-        r"(?:\S*[\\/])?(?:python[\d.]*|py)(?:\.exe)?\s+(?:-(?!m\b|c\b)\S+\s+)*-m\s+",
+        # python -m, also with a quoted interpreter path that may contain spaces
+        rf"(?:\"(?:[^\"]*[\\/])?{_PYTHON}\"|'(?:[^']*[\\/])?{_PYTHON}'|(?:\S*[\\/])?{_PYTHON})"
+        r"\s+(?:-[WX]\s+\S+\s+|-(?!m\b|c\b)\S+\s+)*-m\s+",
     )
 ]
 _NESTED = re.compile(

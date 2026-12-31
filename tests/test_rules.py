@@ -22,7 +22,10 @@ COMMANDS = {
         "tsc --noEmit", "npm test", "npm run lint", "cd x && FOO=1 uv run pytest | tail -5",
         "bash -c 'cd a && pytest'", "docker compose exec app pytest", "./gradlew test",
         r"C:\venv\Scripts\python.exe -m pytest", "timeout 60 pytest", "make test",
-        "python tests/test_app.py", "node --test",
+        "python tests/test_app.py", "node --test", '"$VENV/python" -m unittest discover',
+        "'/opt/my tools/python3.12' -m pytest", "python -W error -m pytest",
+        r'& "C:\Program Files\Py\python.exe" -W error -m pytest',
+        'for m in a b; do ( "$VENV/python" -m unittest $m ) & done; wait',
     ],
     "prod": [
         "docker compose up -d", "kubectl get pods", "terraform apply", "alembic upgrade head",
