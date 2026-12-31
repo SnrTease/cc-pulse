@@ -1,24 +1,24 @@
 # cc-pulse
 
-English | [Русский](README.ru.md)
+Русский | [English](README.en.md)
 
-See where a [Claude Code](https://code.claude.com) session spends its time, tool calls and tokens: exploring the project, writing new code, fixing, testing, deploying, or coordinating subagents. Use it to find the steps worth moving to a subagent or covering with a rule in `CLAUDE.md`.
+Показывает, на что сессия [Claude Code](https://code.claude.com) тратит время, вызовы инструментов и токены: изучение проекта, новый код, исправления, тесты, деплой или координацию сабагентов. Помогает найти шаги, которые стоит отдать сабагенту или описать правилом в `CLAUDE.md`.
 
-- Reads the transcripts Claude Code already writes, so past sessions work too.
-- Python 3.11+, standard library only.
-- Runs locally: no network, no telemetry, no LLM.
+- Читает транскрипты, которые Claude Code и так ведёт, поэтому работает и для прошлых сессий.
+- Нужен только Python 3.11+, без сторонних библиотек.
+- Работает локально: без сети, телеметрии и LLM.
 
-## Quick start
+## Быстрый старт
 
 ```sh
 git clone https://github.com/SnrTease/cc-pulse && cd cc-pulse
-pipx install .          # or: uv tool install .   or: pip install .
+pipx install .          # или: uv tool install .   или: pip install .
 
-cc-pulse report         # latest session
+cc-pulse report         # последняя сессия
 cc-pulse report --days 7
 ```
 
-Example output (made-up numbers):
+Пример вывода (числа выдуманы):
 
 ```
 Phase                   Active time        Tool calls            Tokens
@@ -34,65 +34,75 @@ other                 6m 40s   9.8%         11   8.8%      52.0k  12.4%
 total                 1h 08m 100.0%        125 100.0%     420.0k 100.0%
 ```
 
-The report also compares the main agent with its subagents and ends with a few rule-based hints.
-
-## Commands
-
-| Command | What it does |
+| Фаза | Что в неё входит |
 | --- | --- |
-| `cc-pulse report` | Breakdown by phase. Options: `--session latest\|ID\|all`, `--days N`, `--idle-cap SEC`, `--json` |
-| `cc-pulse inspect` | Transcript location, schema (key names and types only), hook status |
-| `cc-pulse doctor` | Checks Python, config, the parser and the hooks |
-| `cc-pulse install-hooks` | Shows the change to `settings.json`; `--apply` writes it after a backup |
-| `cc-pulse remove-hooks` | Shows the removal of cc-pulse entries only; `--apply` writes it after a backup |
+| `analysis` | чтение файлов, поиск, `git status`/`log`/`diff` |
+| `new_code` | создание новых файлов |
+| `refactor_fix` | правки существующих файлов |
+| `testing` | тесты, линтеры, проверка типов, локальная сборка |
+| `prod` | деплой, CI/CD, Docker, инфраструктура, миграции, релизы |
+| `orchestration` | запуск и координация сабагентов |
+| `other` | всё остальное, включая обычные ответы |
 
-## Report and guard
+Кроме этого, отчёт сравнивает основного агента с сабагентами и в конце даёт несколько подсказок по фиксированным правилам. Вывод программы на английском.
 
-**`report` is passive.** It reads transcripts when you run it and changes nothing.
+## Команды
 
-**`guard` is optional.** It is a hook that runs after every tool call, and only once you enable it with `cc-pulse install-hooks --apply`. It remembers the categories of the last 15 calls and adds one line to the model's context when:
+| Команда | Что делает |
+| --- | --- |
+| `cc-pulse report` | Разбивка по фазам. Параметры: `--session latest\|ID\|all`, `--days N`, `--idle-cap SEC`, `--json` |
+| `cc-pulse inspect` | Где лежат транскрипты, их схема (только имена ключей и типы), состояние хуков |
+| `cc-pulse doctor` | Проверяет Python, конфиг, парсер и хуки |
+| `cc-pulse install-hooks` | Показывает изменение в `settings.json`; с `--apply` записывает его, сделав бэкап |
+| `cc-pulse remove-hooks` | Показывает удаление записей cc-pulse, и только их; с `--apply` записывает его, сделав бэкап |
 
-- the main agent has made 12 or more analysis steps without an edit or a check, or
-- three edit -> failed check cycles happen in a row.
+## Отчёт и guard
 
-The same hint stays quiet for the next 20 calls. If anything goes wrong, the hook exits silently with code 0, so it cannot block a session. Each tool call starts a short Python process, typically 0.1-0.3 seconds.
+**`report` ничего не меняет.** Он читает транскрипты, когда вы его запускаете.
 
-To try it without affecting the model, use `cc-pulse install-hooks --log-only --apply`. This installs `hook-log` instead, and `cc-pulse inspect` then shows how many hints would have fired.
+**`guard` включается по желанию.** Это хук, который срабатывает после каждого вызова инструмента, но только если включить его командой `cc-pulse install-hooks --apply`. Он помнит категории последних 15 вызовов и добавляет в контекст модели одну строку, когда:
 
-The hook stores the path of the Python that ran `install-hooks`. Install cc-pulse permanently first (not through a one-off `uvx` run), and repeat `install-hooks --apply` if you move or reinstall it.
+- основной агент сделал 12 или больше шагов анализа без правок и проверок;
+- три раза подряд повторился цикл «правка -> проверка не прошла».
 
-## The /time-report skill
+После этого та же подсказка молчит следующие 20 вызовов. При любой ошибке хук тихо завершается с кодом 0, поэтому заблокировать сессию он не может. На каждый вызов инструмента запускается короткий процесс Python, обычно на 0,1-0,3 секунды.
 
-[`integrations/claude-skill/SKILL.md`](integrations/claude-skill/SKILL.md) runs the report from inside Claude Code and suggests one improvement. To enable it, copy the file to `~/.claude/skills/time-report/SKILL.md`. `cc-pulse` must be on your `PATH`.
+Чтобы попробовать хук без влияния на модель, выполните `cc-pulse install-hooks --log-only --apply`. Вместо `guard` установится `hook-log`, а `cc-pulse inspect` покажет, сколько подсказок сработало бы.
 
-## How things are counted
+В настройках хука сохраняется путь к тому Python, из которого запущен `install-hooks`. Поэтому сначала установите cc-pulse постоянно (не через разовый запуск `uvx`), а после переноса или переустановки повторите `install-hooks --apply`.
 
-**Active time.** The gap before each event belongs to what that event finished: a tool run, or the model writing the next step. Plain replies count as `other`. These parts are left out and shown separately:
+## Скилл /time-report
 
-- waiting for your next prompt, your answer to a question, or a call you rejected;
-- waiting for background tasks and for subagents, whose own time is counted in their rows;
-- the part of any other gap beyond `--idle-cap` (300 seconds), such as a slow permission prompt or a sleeping laptop. Tool runs that the log marks as approved automatically may take up to 30 minutes, so that long builds are not cut.
+[`integrations/claude-skill/SKILL.md`](integrations/claude-skill/SKILL.md) запускает отчёт прямо из Claude Code и предлагает одно улучшение. Чтобы включить его, скопируйте файл в `~/.claude/skills/time-report/SKILL.md`. Команда `cc-pulse` должна быть доступна через `PATH`.
 
-Subagents can run in parallel, so active time can exceed wall-clock time.
+## Как всё считается
 
-**Tokens.** Input, cache writes and output, counted once per model response and shared equally between the tool calls in it. Cache reads are shown separately because they would hide everything else. If the transcripts have no usage fields, the report says `n/a`.
+**Активное время.** Промежуток перед каждым событием относится к тому, что этим событием завершилось: к работе инструмента или к генерации следующего шага моделью. Обычные ответы попадают в `other`. Не входят в активное время и показаны отдельно:
 
-**Phases** come from pattern matching, not understanding. Known limits:
+- ожидание вашего следующего сообщения, ответа на вопрос или вызова, который вы отклонили;
+- ожидание фоновых задач и сабагентов: время самих сабагентов учтено в их строке;
+- часть любого другого промежутка сверх `--idle-cap` (300 секунд), например долгое подтверждение команды или спящий ноутбук. Вызовы, которые в логе отмечены как одобренные автоматически, могут длиться до 30 минут, чтобы не обрезать длинные сборки.
 
-- `new_code` vs `refactor_fix` only means "created a file" vs "changed an existing one". Later edits to a new file count as `refactor_fix`.
-- A command line that does several things gets one category, the strongest: `prod`, `testing`, `refactor_fix`, `new_code`, `analysis`, `other`.
-- `prod` includes local use of Docker and similar tools.
-- One-off scripts (`python script.py`) and most MCP tools are `other`.
-- The transcript format is internal to Claude Code and can change. It was checked with versions 2.1.280 to 2.1.358. If a report looks wrong, run `cc-pulse doctor`. The parser lives in `src/cc_pulse/sources/`.
+Сабагенты могут работать параллельно, поэтому активное время бывает больше реально прошедшего.
 
-## Configuration
+**Токены.** Вход, запись в кэш и выход. Считаются один раз на ответ модели и делятся поровну между вызовами инструментов в нём. Чтение кэша показано отдельно, иначе оно заслонило бы всё остальное. Если в транскриптах нет данных о токенах, в отчёте будет `n/a`.
 
-Create `~/.cc-pulse/config.toml` (or set `CC_PULSE_HOME`). Your rules are tried before the [defaults](src/cc_pulse/default_rules.toml), which also list every setting:
+**Фазы** определяются по шаблонам, а не по смыслу. Известные ограничения:
+
+- `new_code` и `refactor_fix` различаются только тем, создан файл или изменён существующий. Последующие правки нового файла считаются как `refactor_fix`.
+- Команда, которая делает сразу несколько вещей, получает одну категорию, самую сильную: `prod`, `testing`, `refactor_fix`, `new_code`, `analysis`, `other`.
+- В `prod` попадает и локальная работа с Docker и похожими инструментами.
+- Разовые скрипты (`python script.py`) и большинство инструментов MCP попадают в `other`.
+- Формат транскриптов внутренний и может измениться. Проверено на версиях Claude Code от 2.1.280 до 2.1.358. Если отчёт выглядит странно, запустите `cc-pulse doctor`. Парсер находится в `src/cc_pulse/sources/`.
+
+## Настройка
+
+Создайте `~/.cc-pulse/config.toml` (или задайте `CC_PULSE_HOME`). Ваши правила проверяются раньше [стандартных](src/cc_pulse/default_rules.toml); там же перечислены все параметры:
 
 ```toml
 [settings]
 idle_cap = 180
-branch_hints = true  # files created on fix/* or refactor/* count as refactor_fix
+branch_hints = true  # новые файлы в ветках fix/* и refactor/* считать как refactor_fix
 
 [[command_rules]]
 category = "testing"
@@ -103,17 +113,17 @@ category = "analysis"
 tools = ["mcp__docs__*"]
 ```
 
-## Privacy
+## Приватность
 
-Prompts, file contents, commands and tool output are read in memory to classify them and are never written or printed. Reports contain timestamps, session ids, tool names, names of well-known programs (`git diff`, `pytest`) and counters. Guard state in `~/.cc-pulse/state/` holds categories and counters under hashed names and is deleted after 7 days without use, the next time the guard starts tracking a new agent.
+Промпты, содержимое файлов, команды и вывод инструментов читаются в память только для классификации, никуда не записываются и не выводятся. В отчёте есть время, id сессий, имена инструментов, названия известных программ (`git diff`, `pytest`) и счётчики. Состояние `guard` в `~/.cc-pulse/state/` содержит только категории и счётчики, имена файлов хешированы. Файлы, которые не менялись 7 дней, удаляются, когда `guard` начинает следить за новым агентом.
 
-## Development
+## Разработка
 
 ```sh
 pip install -e .
 python -m unittest discover -s tests
 ```
 
-## License
+## Лицензия
 
 [MIT](LICENSE)
